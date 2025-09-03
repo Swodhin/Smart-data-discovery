@@ -1,0 +1,213 @@
+import pandas as pd
+
+import numpy as np
+
+df = pd.read_csv("Dataset.csv")
+df
+
+# Read csv file named "Dataset.csv" into a pandas DataFrame
+df = pd.read_csv("Dataset.csv", low_memory=False)
+#display the entire DataFrame
+df
+
+df.info()
+
+df.describe()
+
+df.head()
+
+df.columns
+
+df.dtypes
+
+df [['Created Date','Closed Date']].dtypes
+
+# Convert 'Created Date' column to datetime format
+df ['Created Date'] = pd.to_datetime(df['Created Date'])
+# Convert 'Closed Date' column to datetime format
+df ['Closed Date'] = pd.to_datetime(df['Closed Date'])
+# Display the data types of the date columns to verify conversion
+df [['Created Date','Closed Date']].dtypes
+
+# Calculate the time difference between 'Closed Date' and 'Created Date' in seconds
+# This represents how long it took to close each request
+df['Request_Closing_Time'] = (df['Closed Date'] - df['Created Date']).dt.total_seconds()
+
+# Display the first few rows of the new 'Request_Closing_Time' column
+df[['Request_Closing_Time']].head()
+
+num_columns_before = df.shape[1]
+print("Number of columns before dropping:", num_columns_before)
+
+#Choosing columns to drop
+columns_to_drop = [
+    'Agency Name', 'Incident Address', 'Street Name', 'Cross Street 1', 'Cross Street 2',
+    'Intersection Street 1', 'Intersection Street 2', 'Address Type', 'School State',
+    'School Zip', 'School Not Found', 'School or Citywide Complaint', 'Vehicle Type',
+    'Taxi Company Borough', 'Taxi Pick Up Location', 'Bridge Highway Name', 
+    'Bridge Highway Segment', 'Garage Lot Name', 'Ferry Direction', 'Ferry Terminal Name',
+    'Landmark', 'X Coordinate (State Plane)', 'Y Coordinate (State Plane)', 'Due Date',
+    'Resolution Action Updated Date', 'Community Board', 'Facility Type', 'Location'
+]
+
+# Keep only columns that actually exist in the DataFrame
+actual_dropped = [col for col in columns_to_drop if col in df.columns]
+
+# Drop the columns
+df = df.drop(columns=actual_dropped)
+df.info()
+
+num_columns_after = df.shape[1]
+print("Number of columns after dropping:", num_columns_after)
+df.info()
+
+df_with_missing = df[df.isna().any(axis=1)] # checks across the columns
+print(df_with_missing)
+
+df_cleaned = df.dropna()
+print(df_cleaned)
+
+# Loop through each column in the dataframe
+for c in df.columns:
+    # Print the column name
+    print ("Column - ", c)
+    # Print the first two unique values in the column
+    print (df[c].unique()[:2])
+    # Print a blank line for better readability
+    print('\n')
+
+# Select only numeric columns from the cleaned dataframe
+numeric_df = df_cleaned.select_dtypes(include=[np.number])
+
+# Create a summary statistics dataframe with various statistical measures
+summary_stats = pd.DataFrame({
+    'Sum': numeric_df.sum(),         # Calculate sum of each numeric column
+    'Mean': numeric_df.mean(),       # Calculate mean (average) of each numeric column
+    'Standard Deviation': numeric_df.std(),  # Calculate standard deviation to measure dispersion
+    'Skewness': numeric_df.skew(),   # Calculate skewness to measure asymmetry of distribution
+    'Kurtosis': numeric_df.kurt()    # Calculate kurtosis to measure "tailedness" of distribution
+})
+
+# Display the summary statistics
+print("Summary Statistics:\n")
+print(summary_stats)
+
+# Select only numeric columns from the dataframe
+number_df = df.select_dtypes(include='number')
+# Calculate the correlation matrix between all numeric columns
+corrMatrix = number_df.corr()
+# Print the correlation matrix to examine relationships between variables
+print("Correlation Matrix is ", corrMatrix)
+
+import matplotlib.pyplot as plt
+
+# Count the top 10 complaint types
+top_complaints = df['Complaint Type'].value_counts().head(10)
+
+# Plot
+plt.figure(figsize=(10, 6))
+plt.barh(top_complaints.index[::-1], top_complaints.values[::-1], color='skyblue')
+plt.title("Top 10 Most Common Complaint Types")
+plt.xlabel("Number of Complaints")
+plt.ylabel("Complaint Type")
+plt.tight_layout()
+plt.show()
+
+# Count the top 5 cities by number of complaints
+top_cities = df['City'].value_counts().head(5)
+
+# Plot as a line plot instead of bar chart
+plt.figure(figsize=(8, 5))
+plt.plot(top_cities.index, top_cities.values, marker='o', color='blue', linestyle='-', linewidth=2)
+plt.title("Top 5 Cities with the Most Complaints")
+plt.xlabel("City")
+plt.ylabel("Number of Complaints")
+plt.grid(True, linestyle='--', alpha=0.7)
+plt.xticks(rotation=45)  # Rotate city names for better readability
+plt.tight_layout()
+plt.show()
+
+# Clean ZIP Code column (optional, depending on data)
+df['Incident Zip'] = pd.to_numeric(df['Incident Zip'], errors='coerce')
+df = df.dropna(subset=['Incident Zip'])
+
+# Count top 10 ZIP codes
+top_zips = df['Incident Zip'].value_counts().head(10)
+
+# Plot
+plt.figure(figsize=(10, 6))
+plt.bar(top_zips.index.astype(str), top_zips.values, color='orange')
+plt.title("Top 10 ZIP Codes with the Most Complaints")
+plt.xlabel("ZIP Code")
+plt.ylabel("Number of Complaints")
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+
+# Group by date (not datetime) and count complaints
+daily_complaints = df.groupby(df['Created Date'].dt.date).size()
+
+# Plot
+plt.figure(figsize=(14, 6))
+plt.plot(daily_complaints.index, daily_complaints.values, color='green', linewidth=1)
+plt.title("Number of Complaints Filed per Day")
+plt.xlabel("Date")
+plt.ylabel("Number of Complaints")
+plt.tight_layout()
+plt.show()
+
+# Group by location and complaint type
+grouped = df.groupby(['Complaint Type', 'Location Type'])['Request_Closing_Time'].mean().reset_index()
+
+grouped['Request_Closing_Hours'] = grouped['Request_Closing_Time'] / 3600
+
+pivotTable = grouped.pivot(index='Complaint Type', columns='Location Type', values='Request_Closing_Hours')
+
+# Bar plot instead of line plot
+pivotTable.plot(kind='bar', figsize=(13, 8))
+
+plt.ylabel('Time in hours')
+plt.xlabel('Complaint Type')
+plt.xticks(rotation=20, ha='right')
+plt.tight_layout()
+plt.show()
+
+from scipy.stats import f_oneway
+
+# Create groups for each complaint type
+grouped_data = [group['Request_Closing_Time'].values for name, group in df.groupby('Complaint Type') if len(group) > 1]
+
+# Perform one-way ANOVA
+f_stat, p_value = f_oneway(*grouped_data)
+
+#interpreting the p-value
+alpha = 0.05 
+print("The P-value is", p_value)
+
+#Checking the hypothesis
+if p_value < alpha:
+    print("Reject the null hypothesis")
+else:
+    print("Accept the null hypothesis")
+The P-value is nan
+Accept the null hypothesis
+from scipy.stats import chi2_contingency
+
+# Create contingency table
+contingency_table = pd.crosstab(df['Complaint Type'], df['City'])
+
+# Perform chi-square test
+chi2_stat, p_val, dof, expected = chi2_contingency(contingency_table)
+
+#interpreting the p-value
+alpha = 0.05 
+print("The P-value is", p_val)
+
+#Checking the hypothesis
+if p_val < alpha:
+    print("Reject null hypothesis")
+else:
+    print("Accept null hypothesis")
+
+
+
